@@ -21,7 +21,7 @@ jobs:
 
   build:
     name: Generate project & build (app + widget)
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -83,7 +83,7 @@ jobs:
 
   screenshot:
     name: App screenshot (best effort)
-    runs-on: macos-15
+    runs-on: macos-26
     continue-on-error: true
     needs: build
     steps:

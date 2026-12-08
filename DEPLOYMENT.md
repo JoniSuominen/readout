@@ -105,7 +105,7 @@ These checks require execution on a real iPhone; their presence here does not me
 
 1. Complete the simulator checks, broker tests, and physical-device checklist. Resolve any outstanding CI failure.
 2. Create an App Store Connect app record with the final bundle ID. Confirm the production broker configuration is in the archive.
-3. Provide screenshots, app metadata, review instructions, and the [public privacy policy URL](https://github.com/JoniSuominen/readout/blob/main/PRIVACY.md). Answer App Store privacy questions based on the deployed app and broker, including the hosting platform's behavior.
+3. Provide screenshots, app metadata, review instructions, and the [public privacy policy URL](https://github.com/JoniSuominen/readout/blob/main/PRIVACY.md). Answer App Store privacy questions based on the deployed app and broker, including the hosting platform's behavior. [APP_STORE_REVIEW.md](APP_STORE_REVIEW.md) lists the answers, the review notes, and the pre-submission checks.
 4. Select **Any iOS Device (arm64)**, then **Product → Archive**. In Organizer choose **Distribute App → App Store Connect → Upload**.
 5. After processing, add TestFlight internal testers. External testers require Apple's beta review. Submit for App Store review only after the release checks pass.
 

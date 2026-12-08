@@ -26,7 +26,7 @@ concurrency:
 jobs:
   upload:
     name: Archive, sign, and upload to TestFlight
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 45
     env:
       TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
@@ -52,6 +52,16 @@ jobs:
 
       - name: Show Xcode version
         run: xcodebuild -version
+
+      # App Store Connect rejects uploads built with an SDK older than iOS 26.
+      - name: Check iOS SDK floor
+        run: |
+          sdk=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "iOS SDK $sdk"
+          if (( ${sdk%%.*} < 26 )); then
+            echo "::error::iOS SDK $sdk is too old for App Store uploads; use Xcode 26 or later."
+            exit 1
+          fi
 
       - name: Install XcodeGen
         run: brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
