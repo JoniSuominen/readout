@@ -14,6 +14,10 @@ jobs:
     name: Capture and compose screenshots
     runs-on: macos-26
     timeout-minutes: 45
+    env:
+      # With a broker configured, Sources shows the Oura options without the
+      # "unavailable in this build" note.
+      OURA_BROKER_URL: ${{ vars.OURA_BROKER_URL || '' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -57,6 +61,7 @@ jobs:
             -configuration Debug \
             -destination "id=$UDID" \
             -derivedDataPath build \
+            OURA_BROKER_URL="$OURA_BROKER_URL" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/Readout.app
 
@@ -66,7 +71,8 @@ jobs:
           capture() {  # name, tab, appearance
             xcrun simctl ui "$UDID" appearance "$3"
             xcrun simctl terminate "$UDID" com.jonisuominen.readout >/dev/null 2>&1 || true
-            xcrun simctl launch "$UDID" com.jonisuominen.readout -ReadoutScreenshotDemo YES -ReadoutTab "$2"
+            xcrun simctl launch "$UDID" com.jonisuominen.readout -ReadoutScreenshotDemo YES -ReadoutTab "$2" \
+              -AppleLanguages "(en-GB)" -AppleLocale en_GB
             sleep 8
             xcrun simctl io "$UDID" screenshot "screenshots/raw/$1.png"
           }
@@ -87,6 +93,8 @@ jobs:
             -destination "id=$UDID" \
             -derivedDataPath build \
             -only-testing:ReadoutTests/WidgetSnapshotRenderTests/testRenderMarketingWidgets \
+            -testLanguage en -testRegion GB \
+            OURA_BROKER_URL="$OURA_BROKER_URL" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
           ls -la screenshots/widgets/marketing
 

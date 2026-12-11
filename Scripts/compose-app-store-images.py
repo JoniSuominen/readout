@@ -13,8 +13,10 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 WIDTH, HEIGHT = 1320, 2868
-MARGIN = 110
+MARGIN = 100
 TOP = 210
+# Screens start here, so every phone screen runs off the bottom edge alike.
+SCREEN_TOP = 640
 
 # Indigo matches the app's tint.
 THEMES = {
@@ -91,7 +93,7 @@ def caption(canvas, headline, subline):
     """Draws centered text and returns the y below it."""
     draw = ImageDraw.Draw(canvas)
     y = TOP
-    for text, face, gap in ((headline, font("bold", 112), 18), (subline, font("regular", 56), 14)):
+    for text, face, gap in ((headline, font("bold", 100), 18), (subline, font("regular", 56), 14)):
         for line in wrap(draw, text, face, WIDTH - 2 * MARGIN):
             box = draw.textbbox((0, 0), line, font=face)
             draw.text(((WIDTH - (box[2] - box[0])) / 2, y), line, font=face, fill="white")
@@ -119,7 +121,7 @@ def paste_with_shadow(canvas, image, position, radius=0):
 
 def screen_slide(raw, theme, headline, subline):
     canvas = gradient(theme).convert("RGBA")
-    y = caption(canvas, headline, subline) + 30
+    y = max(caption(canvas, headline, subline) + 30, SCREEN_TOP)
     width = WIDTH - 2 * 130
     shot = raw.convert("RGB")
     shot = shot.resize((width, round(shot.height * width / shot.width)), Image.LANCZOS)
