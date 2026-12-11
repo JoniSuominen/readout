@@ -1,0 +1,102 @@
+name: App Store screenshots
+
+# Captures the app with sample data on a 6.9-inch iPhone simulator, renders
+# the starter widgets, and composes captioned App Store images. Run it by
+# hand from the Actions tab; download the app-store-screenshots artifact.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    name: Capture and compose screenshots
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Install tools
+        run: |
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+          python3 -m pip install --quiet --break-system-packages pillow || python3 -m pip install --quiet pillow
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Boot a 6.9-inch iPhone simulator
+        run: |
+          # The newest iOS runtime's largest "Pro Max" iPhone gives 6.9-inch screenshots.
+          UDID=$(xcrun simctl list devices available --json | python3 -c '
+          import json, re, sys
+          devices = json.load(sys.stdin)["devices"]
+          def version(runtime):
+              return [int(n) for n in re.findall(r"\d+", runtime.split("iOS")[-1])]
+          found = [(version(rt), d["name"], d["udid"]) for rt, ds in devices.items() if "iOS" in rt
+                   for d in ds if "Pro Max" in d["name"]]
+          found.sort()
+          print(found[-1][2] if found else "")')
+          test -n "$UDID"
+          xcrun simctl list devices | grep "$UDID"
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 \
+            --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+
+      - name: Build and install the debug app
+        run: |
+          xcodebuild build \
+            -project Readout.xcodeproj \
+            -scheme Readout \
+            -configuration Debug \
+            -destination "id=$UDID" \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/Readout.app
+
+      - name: Capture app screens
+        run: |
+          mkdir -p screenshots/raw
+          capture() {  # name, tab, appearance
+            xcrun simctl ui "$UDID" appearance "$3"
+            xcrun simctl terminate "$UDID" com.jonisuominen.readout >/dev/null 2>&1 || true
+            xcrun simctl launch "$UDID" com.jonisuominen.readout -ReadoutScreenshotDemo YES -ReadoutTab "$2"
+            sleep 8
+            xcrun simctl io "$UDID" screenshot "screenshots/raw/$1.png"
+          }
+          capture today-light 0 light
+          capture sources-light 1 light
+          capture widgets-light 2 light
+          capture today-dark 0 dark
+          capture widgets-dark 2 dark
+          sips -g pixelWidth -g pixelHeight screenshots/raw/today-light.png
+
+      - name: Render widgets
+        env:
+          TEST_RUNNER_WIDGET_SNAPSHOT_DIR: ${{ github.workspace }}/screenshots/widgets
+        run: |
+          xcodebuild test \
+            -project Readout.xcodeproj \
+            -scheme Readout \
+            -destination "id=$UDID" \
+            -derivedDataPath build \
+            -only-testing:ReadoutTests/WidgetSnapshotRenderTests/testRenderMarketingWidgets \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+          ls -la screenshots/widgets/marketing
+
+      - name: Compose App Store images
+        run: python3 Scripts/compose-app-store-images.py screenshots/raw screenshots/widgets/marketing screenshots/app-store
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-store-screenshots
+          path: screenshots
+          if-no-files-found: warn

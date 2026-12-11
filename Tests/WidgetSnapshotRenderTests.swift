@@ -34,6 +34,27 @@ final class WidgetSnapshotRenderTests: XCTestCase {
         }
     }
 
+    /// Starter widgets on a transparent background, for the App Store
+    /// marketing images that Scripts/compose-app-store-images.py builds.
+    @MainActor
+    func testRenderMarketingWidgets() throws {
+        guard let path = ProcessInfo.processInfo.environment["WIDGET_SNAPSHOT_DIR"], !path.isEmpty else {
+            throw XCTSkip("Set TEST_RUNNER_WIDGET_SNAPSHOT_DIR to render widget previews.")
+        }
+        let directory = URL(fileURLWithPath: path, isDirectory: true).appendingPathComponent("marketing", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        for design in WidgetDesign.starters where !design.canvas.isPadOnly {
+            for scheme in [ColorScheme.light, .dark] {
+                let renderer = ImageRenderer(content: SnapshotFrame(design: design, backdrop: false).environment(\.colorScheme, scheme))
+                renderer.scale = 3
+                renderer.isOpaque = false
+                let image = try XCTUnwrap(renderer.uiImage, "Could not render \(design.canvas)")
+                let file = directory.appendingPathComponent("\(design.canvas.rawValue)-\(scheme == .dark ? "dark" : "light").png")
+                try XCTUnwrap(image.pngData()).write(to: file)
+            }
+        }
+    }
+
     /// Shows how one metric looks at each tile size and style.
     private static let formatsDesign = WidgetDesign(id: "formats", name: "Formats", canvas: .medium, tiles: [
         WidgetTile(metricID: "steps", column: 0, row: 0, width: 2, height: 2),
@@ -59,6 +80,7 @@ final class WidgetSnapshotRenderTests: XCTestCase {
 /// the Home Screen widget.
 private struct SnapshotFrame: View {
     let design: WidgetDesign
+    var backdrop = true
 
     var body: some View {
         let size = design.canvas.previewSize
@@ -84,7 +106,7 @@ private struct SnapshotFrame: View {
         .frame(width: size.width, height: size.height)
         .background { design.appearance.previewBackground.clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous)) }
         .widgetAppearance(design.appearance)
-        .padding(16)
-        .background(Color(.systemGray4))
+        .padding(backdrop ? 16 : 0)
+        .background(backdrop ? Color(.systemGray4) : .clear)
     }
 }

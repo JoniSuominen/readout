@@ -3,7 +3,11 @@ import UIKit
 
 struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
+    #if DEBUG
+    @State private var selection = ScreenshotDemo.isActive ? ScreenshotDemo.initialTab : 0
+    #else
     @State private var selection = 0
+    #endif
     @StateObject private var connectorManager = ConnectorManager.shared
     @StateObject private var todayLayout = TodayLayoutModel.shared
 

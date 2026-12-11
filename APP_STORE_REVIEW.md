@@ -36,9 +36,10 @@ Answer every content question **None** or **No**, except **Health or Wellness To
 
 ### Screenshots
 
-- iPhone 6.9-inch screenshots of this build, showing the Today tab and Home Screen widgets in use.
-- The project targets iPhone and iPad (`TARGETED_DEVICE_FAMILY: "1,2"`), so 13-inch iPad screenshots are required too. Set it to `"1"` to ship iPhone-only and skip them.
-- No device frames, prices or claims the app cannot back up.
+- iPhone only (`TARGETED_DEVICE_FAMILY: "1"`), so only 6.9-inch iPhone screenshots are needed. App Store Connect scales them for smaller iPhones.
+- Run the **App Store screenshots** workflow from the Actions tab. Its `app-store-screenshots` artifact holds captioned 1320 x 2868 images in `app-store/` and the plain simulator captures in `raw/`.
+- The workflow launches a Debug build with `-ReadoutScreenshotDemo YES`, which fills the app with sample data (`Readout/ScreenshotDemo.swift`). Release builds do not contain it.
+- Captions are in `Scripts/compose-app-store-images.py`. Keep them to what the app does. No device frames or prices.
 
 ## Notes for App Review (paste and adjust)
 

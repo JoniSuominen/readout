@@ -41,7 +41,10 @@ final class ConnectorManager: ObservableObject {
 
     init(connectors: [any DashboardConnector]? = nil,
          directOuraConnector: (any DashboardConnector)? = nil) {
-        let local = connectors ?? [WeatherConnector(locator: DeviceLocator()), HealthKitConnector(), OuraHealthConnector(), CalendarConnector()]
+        var local = connectors ?? [WeatherConnector(locator: DeviceLocator()), HealthKitConnector(), OuraHealthConnector(), CalendarConnector()]
+        #if DEBUG
+        if connectors == nil, ScreenshotDemo.isActive { local = ScreenshotDemo.connectors }
+        #endif
         self.connectors = Dictionary(uniqueKeysWithValues: local.map { ($0.source, $0) })
         self.directOuraConnector = directOuraConnector ?? OuraAPIConnector(authenticator: OuraOAuthAuthenticator())
         let defaults = UserDefaults(suiteName: DashboardStore.appGroupID) ?? .standard

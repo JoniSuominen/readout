@@ -5,6 +5,9 @@ struct ReadoutApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
+        #if DEBUG
+        if ScreenshotDemo.isActive { ScreenshotDemo.seed() }
+        #endif
         ReadoutBackgroundRefresh.register()
     }
 
