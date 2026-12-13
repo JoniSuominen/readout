@@ -15,11 +15,15 @@ final class ConnectorManager: ObservableObject {
         var isBusy: Bool { self == .connecting || self == .refreshing || self == .disconnecting }
     }
 
-    @Published private(set) var connectedSources: Set<DataSource>
+    @Published private(set) var connectedSources: Set<DataSource> {
+        didSet { updateHealthDelivery() }
+    }
     @Published private(set) var metrics: [DashboardMetric]
     @Published private(set) var updatedAt: Date?
     @Published private(set) var activities: [DataSource: Activity] = [:]
-    @Published private(set) var ouraConnectionMethod: OuraConnectionMethod
+    @Published private(set) var ouraConnectionMethod: OuraConnectionMethod {
+        didSet { updateHealthDelivery() }
+    }
     @Published private(set) var disconnectResults: [DataSource: DisconnectResult] = [:]
     @Published private(set) var dataDeletionResult: DisconnectResult?
     @Published private(set) var isDeletingLocalData = false
@@ -28,6 +32,9 @@ final class ConnectorManager: ObservableObject {
     private let connectors: [DataSource: any DashboardConnector]
     private let directOuraConnector: any DashboardConnector
     private var operationIDs: [DataSource: UUID] = [:]
+    /// Only the app's own manager drives Health background delivery, never
+    /// one built with test connectors.
+    private let drivesHealthDelivery: Bool
     private var isResetting = false
     private var isSwitchingOura = false
     private var resetRevision = 0
@@ -46,6 +53,7 @@ final class ConnectorManager: ObservableObject {
         if connectors == nil, ScreenshotDemo.isActive { local = ScreenshotDemo.connectors }
         #endif
         self.connectors = Dictionary(uniqueKeysWithValues: local.map { ($0.source, $0) })
+        drivesHealthDelivery = connectors == nil
         self.directOuraConnector = directOuraConnector ?? OuraAPIConnector(authenticator: OuraOAuthAuthenticator())
         let defaults = UserDefaults(suiteName: DashboardStore.appGroupID) ?? .standard
         ouraConnectionMethod = OuraConnectionMethod(rawValue: defaults.string(forKey: Self.methodKey) ?? "") ?? .appleHealth
@@ -62,6 +70,12 @@ final class ConnectorManager: ObservableObject {
         for source in connectedSources {
             if let error = DashboardStore.error(for: source) { activities[source] = .failed(error) }
         }
+        updateHealthDelivery()
+    }
+
+    private func updateHealthDelivery() {
+        guard drivesHealthDelivery else { return }
+        HealthBackgroundDelivery.update(connected: connectedSources, ouraMethod: ouraConnectionMethod)
     }
 
     private func connector(for source: DataSource) -> (any DashboardConnector)? {

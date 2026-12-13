@@ -244,6 +244,7 @@ enum DashboardStore {
         UnitPreferences.reset()
         WidgetDesignStore.reset()
         WeatherLocationStore.clear()
+        WeatherForecastCache.clear()
         TodayLayoutStore.reset()
         defaults.set(1, forKey: privacyVersionKey)
     }
@@ -282,8 +283,6 @@ enum DashboardStore {
 /// read or the date of the underlying measurement. One stale source makes the
 /// displayed group stale even when another source fetched successfully.
 struct DashboardFreshness {
-    static let staleInterval: TimeInterval = 60 * 60
-
     let oldestFetchAt: Date?
     let hasError: Bool
     let hasMissingFetch: Bool
@@ -315,6 +314,6 @@ struct DashboardFreshness {
     func isStale(at date: Date = .now) -> Bool {
         guard hasMetrics else { return false }
         guard !hasError, !hasMissingFetch, let oldestFetchAt else { return true }
-        return date.timeIntervalSince(oldestFetchAt) >= Self.staleInterval
+        return date.timeIntervalSince(oldestFetchAt) >= WidgetReloadSchedule.staleInterval(at: date)
     }
 }

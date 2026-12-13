@@ -9,6 +9,12 @@ struct ReadoutApp: App {
         if ScreenshotDemo.isActive { ScreenshotDemo.seed() }
         #endif
         ReadoutBackgroundRefresh.register()
+        // Before the first scene: Apple Health may have relaunched the app in
+        // the background to deliver new data.
+        HealthBackgroundDelivery.update(
+            connected: DashboardStore.connectedSources,
+            ouraMethod: OuraConnectionMethod.stored
+        )
     }
 
     var body: some Scene {

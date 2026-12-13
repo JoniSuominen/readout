@@ -147,7 +147,8 @@ final class WidgetDataTests: XCTestCase {
     }
 
     func testRefreshingOneSourceDoesNotMakeAnotherSourcesCacheFresh() {
-        let now = Date(timeIntervalSince1970: 10000)
+        // Midday, so the daytime stale threshold applies.
+        let now = Date(timeIntervalSince1970: 1_800_018_000)
         DashboardStore.replaceMetrics([metric("readiness", source: .oura)], for: .oura, fetchedAt: now.addingTimeInterval(-4000))
         DashboardStore.replaceMetrics([metric("steps", source: .appleHealth)], for: .appleHealth, fetchedAt: now)
 
@@ -159,7 +160,8 @@ final class WidgetDataTests: XCTestCase {
     }
 
     func testFreshnessStalesAtOneHourAndImmediatelyOnFetchError() {
-        let fetchedAt = Date(timeIntervalSince1970: 1000)
+        // Midday, so the daytime stale threshold applies.
+        let fetchedAt = Date(timeIntervalSince1970: 1_800_018_000)
         let metrics = [metric("readiness", source: .oura)]
         let freshness = DashboardFreshness(metrics: metrics, updatedAtBySource: [.oura: fetchedAt], errorsBySource: [:])
         XCTAssertFalse(freshness.isStale(at: fetchedAt.addingTimeInterval(3599)))

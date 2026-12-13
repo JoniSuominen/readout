@@ -18,7 +18,7 @@ struct PrivacyPolicyView: View {
                     Text("Disconnect stops use of a source and clears its cached values. Saved Oura credentials are removed and Oura access is revoked where possible, and the result is reported. Delete local data also clears cached values, layouts and their background photos, the weather location, connection state, and preferences. These actions do not delete records from Apple Health, Oura, or your calendar accounts. Revoke device permissions in iOS Settings and review Oura authorization in your Oura account settings.")
                 }
                 Section("Widget freshness") {
-                    Text("Widgets show the last successfully fetched data and its age in minutes. Tap the refresh tile to update. iOS decides when widgets reload in the background.")
+                    Text("Widgets show the last successfully fetched data and its age in minutes. Tap the refresh tile to update. iOS decides when widgets reload in the background. Between reloads, weather tiles move to the next hour from the saved forecast, and Apple Health can wake the app when new steps, workouts, or sleep arrive.")
                     Text("Tapping a tile opens Readout, which hands calendar tiles to Calendar and health tiles to Apple Health. The link names only the tile, never its value.")
                 }
             }

@@ -23,7 +23,7 @@ enum WidgetDataRefresher {
             if !userInitiated { return }
         }
         let task = Task { @MainActor in
-            await WidgetDataRefresher.refresh(userInitiated: userInitiated, now: .now) {
+            _ = await WidgetDataRefresher.refresh(userInitiated: userInitiated, now: .now) {
                 WidgetDataRefresher.connector(for: $0)
             }
         }
@@ -32,17 +32,29 @@ enum WidgetDataRefresher {
         inFlight = nil
     }
 
+    /// Silently refreshes `sources` fetched longer ago than `minimumAge`, for
+    /// the app woken in the background. Returns true when the cache changed.
+    @discardableResult
+    static func refresh(_ sources: Set<DataSource>, olderThan minimumAge: TimeInterval) async -> Bool {
+        await refresh(userInitiated: false, now: .now, sources: sources, minimumAge: minimumAge) {
+            WidgetDataRefresher.connector(for: $0)
+        }
+    }
+
+    @discardableResult
     static func refresh(
         userInitiated: Bool,
         now: Date,
+        sources: Set<DataSource> = Set(DataSource.allCases),
+        minimumAge: TimeInterval = passiveMinimumAge,
         connectorFor: @MainActor (DataSource) -> (any DashboardConnector)?
-    ) async {
+    ) async -> Bool {
         // Sources fetch side by side; a timeline has only seconds to finish.
         let published = await withTaskGroup(of: Bool.self) { group in
-            for source in DataSource.allCases where DashboardStore.connectedSources.contains(source) {
+            for source in DataSource.allCases where sources.contains(source) && DashboardStore.connectedSources.contains(source) {
                 guard let connector = connectorFor(source) else { continue }
                 if !userInitiated, let fetchedAt = DashboardStore.updatedAt(for: source),
-                   now.timeIntervalSince(fetchedAt) < passiveMinimumAge {
+                   now.timeIntervalSince(fetchedAt) < minimumAge {
                     continue
                 }
                 group.addTask { await WidgetDataRefresher.refresh(source, using: connector, userInitiated: userInitiated) }
@@ -52,6 +64,7 @@ enum WidgetDataRefresher {
         if published && userInitiated {
             WidgetCenter.shared.reloadAllTimelines()
         }
+        return published
     }
 
     /// Returns true when the shared cache changed.

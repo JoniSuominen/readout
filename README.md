@@ -18,7 +18,7 @@ Readout is an iOS 17 SwiftUI app that packs data from several sources into one c
 - **Lock Screen:** circular, rectangular, and inline widgets with their own metric. They default to Discreet, hiding health values and event titles, including accessibility labels and gauges. Weather is never hidden.
 - **No branding in widgets:** widgets show only your data, on the system widget background.
 - **Honest freshness:** widgets show cached snapshots with their real fetch age. Old data remains visibly stale; a timeline reload alone does not mark a source as refreshed.
-- **Refresh and privacy:** fetch on launch, returning to the foreground, manual refresh, widget reloads, and best-effort background refresh. Disconnect or delete local data from Sources, with separate results for local Oura credential removal and remote revocation. Failed credential cleanup remains visible after relaunch and offers a retry.
+- **Refresh and privacy:** fetch on launch, returning to the foreground, manual refresh, widget reloads (more often by day, less at night), Apple Health background delivery for new steps, workouts, and sleep, and best-effort background refresh. Weather tiles step hour by hour from the cached forecast between fetches. Disconnect or delete local data from Sources, with separate results for local Oura credential removal and remote revocation. Failed credential cleanup remains visible after relaunch and offers a retry.
 
 WidgetKit and iOS control background execution and widget reload timing. Background refresh is not a promise of continuous or exact-interval updates. Empty, denied-permission, and unavailable states do not substitute sample values for live data.
 

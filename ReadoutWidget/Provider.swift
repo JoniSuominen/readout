@@ -49,7 +49,14 @@ struct DashboardEntry: TimelineEntry {
         DashboardFreshness(metrics: displayedMetrics, updatedAtBySource: updatedAtBySource, errorsBySource: errorsBySource)
     }
 
-    static func cached(at date: Date, configuration: WidgetInstanceConfiguration, family: WidgetFamily) -> DashboardEntry {
+    /// `metrics` are the stored values, before privacy rendering; the timeline
+    /// passes them with the weather stepped to `date`.
+    static func cached(
+        at date: Date,
+        configuration: WidgetInstanceConfiguration,
+        family: WidgetFamily,
+        metrics: [DashboardMetric] = DashboardStore.metrics
+    ) -> DashboardEntry {
         var updates: [DataSource: Date] = [:]
         var errors: [DataSource: String] = [:]
         for source in DataSource.allCases {
@@ -58,7 +65,7 @@ struct DashboardEntry: TimelineEntry {
         }
         return DashboardEntry(
             date: date,
-            metrics: configuration.renderedMetrics(DashboardStore.metrics),
+            metrics: configuration.renderedMetrics(metrics.filter { !$0.isExpired(at: date) }),
             configuration: configuration,
             design: WidgetCanvas(family: family).map { WidgetDesignStore.resolvedDesign(id: configuration.designID, for: $0) },
             connectedSources: DashboardStore.connectedSources,
@@ -95,8 +102,6 @@ struct DashboardEntry: TimelineEntry {
 struct Provider<Configuration: DashboardWidgetIntent>: AppIntentTimelineProvider {
     typealias Intent = Configuration
 
-    static var reloadInterval: TimeInterval { 30 * 60 }
-
     func placeholder(in context: Context) -> DashboardEntry {
         .preview(configuration: Configuration.defaultConfiguration, family: context.family)
     }
@@ -113,22 +118,39 @@ struct Provider<Configuration: DashboardWidgetIntent>: AppIntentTimelineProvider
         await WidgetDataRefresher.refresh(userInitiated: false)
 
         let now = Date.now
-        let entry = DashboardEntry.cached(at: now, configuration: configuration.instanceConfiguration, family: context.family)
-        var reloadAt = now.addingTimeInterval(Self.reloadInterval)
-        // Refetch when a value expires: the next event once the shown one
-        // ends, and today's steps and forecast at midnight.
-        if let expiry = entry.metrics.compactMap(\.expiresAt).filter({ $0 > now.addingTimeInterval(60) }).min() {
-            reloadAt = min(reloadAt, expiry.addingTimeInterval(1))
+        let instance = configuration.instanceConfiguration
+        let stored = DashboardStore.metrics
+        let forecast = WeatherForecastCache.entry
+        let weatherConnected = DashboardStore.connectedSources.contains(.weather)
+        func entry(at date: Date) -> DashboardEntry {
+            let metrics = WeatherForecastCache.stepping(stored, to: date, using: forecast, weatherConnected: weatherConnected)
+            return .cached(at: date, configuration: instance, family: context.family, metrics: metrics)
         }
+
+        let first = entry(at: now)
+        // Refetch when a value expires (the next event once the shown one
+        // ends), and less often at night or in Low Power Mode.
+        let reloadAt = WidgetReloadSchedule.nextReload(
+            after: now,
+            expiries: first.metrics.compactMap(\.expiresAt),
+            lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled
+        )
 
         // One entry per minute, aligned to the oldest fetch, steps the age
         // label and event countdowns without a per-second relative clock.
-        let anchor = entry.freshness.oldestFetchAt ?? now
+        // Each new hour also steps the weather from the cached forecast.
+        let anchor = first.freshness.oldestFetchAt ?? now
         let elapsed = max(0, now.timeIntervalSince(anchor))
         var next = anchor.addingTimeInterval((floor(elapsed / 60) + 1) * 60)
-        var entries = [entry]
+        var entries = [first]
+        var hourEntry = first
+        var hour = Calendar.current.dateInterval(of: .hour, for: now)
         while next < reloadAt {
-            entries.append(entry.scheduled(at: next))
+            if let current = hour, !current.contains(next) {
+                hour = Calendar.current.dateInterval(of: .hour, for: next)
+                hourEntry = entry(at: next)
+            }
+            entries.append(hourEntry.scheduled(at: next))
             next = next.addingTimeInterval(60)
         }
         return Timeline(entries: entries, policy: .after(reloadAt))

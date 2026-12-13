@@ -88,11 +88,14 @@ final class WeatherConnector: DashboardConnector {
         let airQualityTask = Task { try? await client.airQuality(latitude: location.latitude, longitude: location.longitude) }
         let forecast = try await forecastRequest
         let airQuality = await airQualityTask.value
+        // Widgets step through the later hours of this forecast between fetches.
+        WeatherForecastCache.save(forecast, airQuality: airQuality)
         return WeatherSnapshotBuilder.metrics(from: forecast, airQuality: airQuality, now: .now)
     }
 
     func disconnect() async -> DisconnectResult {
         WeatherLocationStore.clear()
+        WeatherForecastCache.clear()
         return .localOnly
     }
 
@@ -121,12 +124,12 @@ struct OpenMeteoClient {
             URLQueryItem(name: "latitude", value: String(format: "%.2f", latitude)),
             URLQueryItem(name: "longitude", value: String(format: "%.2f", longitude)),
             URLQueryItem(name: "current", value: "temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,uv_index,is_day,wind_speed_10m,wind_direction_10m,wind_gusts_10m"),
-            URLQueryItem(name: "hourly", value: "temperature_2m,uv_index,precipitation_probability"),
+            URLQueryItem(name: "hourly", value: "temperature_2m,uv_index,precipitation_probability,apparent_temperature,relative_humidity_2m,weather_code,is_day,wind_speed_10m,wind_direction_10m,wind_gusts_10m"),
             URLQueryItem(name: "daily", value: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,uv_index_max,sunrise,sunset"),
             URLQueryItem(name: "wind_speed_unit", value: "ms"),
             URLQueryItem(name: "timezone", value: "auto"),
             URLQueryItem(name: "timeformat", value: "unixtime"),
-            URLQueryItem(name: "forecast_days", value: "2")
+            URLQueryItem(name: "forecast_days", value: "3")
         ]
         guard let url = components?.url else { throw ConnectorError.unavailable("The weather request is invalid.") }
         let data = try await get(url)
@@ -194,8 +197,8 @@ struct OpenMeteoClient {
 
 /// The subset of an Open-Meteo forecast response used for the weather tiles,
 /// requested with `timeformat=unixtime`.
-struct OpenMeteoForecast: Decodable {
-    struct Current: Decodable {
+struct OpenMeteoForecast: Codable {
+    struct Current: Codable {
         let time: TimeInterval
         let temperature: Double?
         let weatherCode: Double?
@@ -222,21 +225,36 @@ struct OpenMeteoForecast: Decodable {
         }
     }
 
-    struct Hourly: Decodable {
+    struct Hourly: Codable {
         let time: [TimeInterval]
         let temperature: [Double?]?
         let uvIndex: [Double?]?
         let precipitationProbability: [Double?]?
+        // The rest of "current", hour by hour, for WeatherForecastCache.
+        var apparentTemperature: [Double?]? = nil
+        var humidity: [Double?]? = nil
+        var weatherCode: [Double?]? = nil
+        var isDay: [Double?]? = nil
+        var windSpeed: [Double?]? = nil
+        var windDirection: [Double?]? = nil
+        var windGusts: [Double?]? = nil
 
         enum CodingKeys: String, CodingKey {
             case time
             case temperature = "temperature_2m"
             case uvIndex = "uv_index"
             case precipitationProbability = "precipitation_probability"
+            case apparentTemperature = "apparent_temperature"
+            case humidity = "relative_humidity_2m"
+            case weatherCode = "weather_code"
+            case isDay = "is_day"
+            case windSpeed = "wind_speed_10m"
+            case windDirection = "wind_direction_10m"
+            case windGusts = "wind_gusts_10m"
         }
     }
 
-    struct Daily: Decodable {
+    struct Daily: Codable {
         let time: [TimeInterval]
         let weatherCode: [Double?]?
         let temperatureMax: [Double?]?
@@ -265,8 +283,8 @@ struct OpenMeteoForecast: Decodable {
 }
 
 /// The subset of an Open-Meteo air quality response used for its tile.
-struct OpenMeteoAirQuality: Decodable {
-    struct Current: Decodable {
+struct OpenMeteoAirQuality: Codable {
+    struct Current: Codable {
         let europeanAQI: Double?
         let usAQI: Double?
         let pm25: Double?
