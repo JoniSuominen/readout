@@ -5,6 +5,7 @@ struct DashboardView: View {
     @EnvironmentObject private var todayLayout: TodayLayoutModel
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var showingEditor = false
+    let openSources: () -> Void
 
     private var metrics: [DashboardMetric] { connectorManager.metrics }
     private var isRefreshing: Bool { connectorManager.activities.values.contains { $0.isBusy } }
@@ -23,12 +24,8 @@ struct DashboardView: View {
                             }
                             .frame(maxWidth: .infinity, minHeight: 240)
                         } else {
-                            ContentUnavailableView(
-                                connectorManager.connectedSources.isEmpty ? "Nothing connected" : "No data yet",
-                                systemImage: "link.badge.plus",
-                                description: Text("Connect weather, Apple Health, Oura, or Calendar in Sources.")
-                            )
-                            .frame(minHeight: 240)
+                            emptyState
+                                .frame(minHeight: 240)
                         }
                     } else {
                         // Minute steps keep event countdowns and ages current.
@@ -84,6 +81,21 @@ struct DashboardView: View {
             }
             .refreshable { await connectorManager.refreshConnectedSources() }
             .sheet(isPresented: $showingEditor) { TodayEditView() }
+        }
+    }
+
+    private var emptyState: some View {
+        let nothingConnected = connectorManager.connectedSources.isEmpty
+        return ContentUnavailableView {
+            Label(nothingConnected ? "Nothing connected" : "No data yet",
+                  systemImage: nothingConnected ? "link.badge.plus" : "tray")
+        } description: {
+            Text(nothingConnected
+                ? "Connect weather, Apple Health, Oura, or Calendar in Sources."
+                : "Your connected sources have no values to show. Pull down to refresh, or check them in Sources.")
+        } actions: {
+            Button("Open Sources", action: openSources)
+                .buttonStyle(.borderedProminent)
         }
     }
 
@@ -150,10 +162,14 @@ private struct MetricCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label(metric.title, systemImage: metric.symbol)
-                .font(.subheadline)
-                .foregroundStyle(TileTint.color(metric.tint))
-                .fixedSize(horizontal: false, vertical: true)
+            // Only the icon is tinted: the tints are too light for text this size.
+            Label {
+                Text(metric.title)
+            } icon: {
+                Image(systemName: metric.symbol).foregroundStyle(TileTint.color(metric.tint))
+            }
+            .font(.subheadline)
+            .fixedSize(horizontal: false, vertical: true)
             if metric.id == "nextEvent", let start = metric.observedAt {
                 // Start time and title belong together on one line.
                 (Text(EventTiming.isOngoing(start: start, end: metric.endsAt, now: now) ? "Now" : EventTiming.startText(start, now: now)).bold()
@@ -170,8 +186,11 @@ private struct MetricCard: View {
                 }
             } else {
                 Text(metric.displayValue).font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
-                Text(metric.detail).font(.caption).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                // The humidity detail only names the value, for widget tiles without a title.
+                if metric.id != "humidity" {
+                    Text(metric.detail).font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             if showsOrigin {
                 Text("From \(metric.originLabel)")
@@ -188,6 +207,26 @@ private struct MetricCard: View {
     }
 }
 
+/// A warning whose icon carries the color, so the text stays readable.
+struct WarningLabel: View {
+    let message: String
+    var iconColor: Color = .orange
+
+    init(_ message: String, iconColor: Color = .orange) {
+        self.message = message
+        self.iconColor = iconColor
+    }
+
+    var body: some View {
+        Label {
+            Text(message).foregroundStyle(Color.primary)
+        } icon: {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(iconColor)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 struct SourceRefreshWarnings: View {
     @EnvironmentObject private var connectorManager: ConnectorManager
 
@@ -201,7 +240,7 @@ struct SourceRefreshWarnings: View {
     var body: some View {
         if !failedSources.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
-                Label("Some sources need attention", systemImage: "exclamationmark.triangle.fill")
+                WarningLabel("Some sources need attention")
                     .font(.subheadline.bold())
                 ForEach(failedSources) { source in
                     if case .failed(let message) = connectorManager.activity(for: source) {
@@ -212,7 +251,6 @@ struct SourceRefreshWarnings: View {
                 Text("Cached values may be older. Manage connections or try Refresh in Sources.")
                     .font(.footnote)
             }
-            .foregroundStyle(.orange)
         }
     }
 }

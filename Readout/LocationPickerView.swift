@@ -5,9 +5,14 @@ struct LocationPickerView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
     @State private var results: [WeatherLocation] = []
-    @State private var isSearching = false
+    /// The query the results belong to; nil until the first search ends.
+    @State private var searchedQuery: String?
     @State private var errorMessage: String?
     let onPick: (WeatherLocation?) -> Void
+
+    private var canSearch: Bool { query.trimmingCharacters(in: .whitespaces).count >= 2 }
+    /// Covers the typing pause too, so "No matches" never shows before a search has run.
+    private var isSearching: Bool { canSearch && searchedQuery != query }
 
     var body: some View {
         NavigationStack {
@@ -29,7 +34,7 @@ struct LocationPickerView: View {
                         ProgressView()
                     }
                     if let errorMessage {
-                        Text(errorMessage).foregroundStyle(.orange)
+                        WarningLabel(errorMessage)
                     }
                     ForEach(results) { place in
                         Button {
@@ -44,7 +49,7 @@ struct LocationPickerView: View {
                         }
                     }
                     if !isSearching && results.isEmpty && errorMessage == nil {
-                        Text(query.trimmingCharacters(in: .whitespaces).count >= 2 ? "No matches" : "Type at least two letters")
+                        Text(canSearch ? "No matches" : "Type at least two letters")
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -70,19 +75,20 @@ struct LocationPickerView: View {
         guard text.trimmingCharacters(in: .whitespaces).count >= 2 else {
             results = []
             errorMessage = nil
+            searchedQuery = text
             return
         }
-        isSearching = true
-        defer { isSearching = false }
         do {
             results = try await OpenMeteoClient().searchPlaces(text)
             errorMessage = nil
+            searchedQuery = text
         } catch let error as URLError where error.code == .cancelled {
             // A newer search replaced this one.
         } catch is CancellationError {
             // A newer search replaced this one.
         } catch {
             errorMessage = "City search is unavailable. Check your connection."
+            searchedQuery = text
         }
     }
 }

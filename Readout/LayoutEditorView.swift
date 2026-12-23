@@ -86,6 +86,9 @@ struct LayoutEditorView: View {
                         Color.clear.preference(key: AvailableWidthKey.self, value: proxy.size.width)
                     }
                 )
+            if connectorManager.connectedSources.isEmpty {
+                SampleDataNote().padding(.horizontal)
+            }
             List {
                 if let tile = selectedTile {
                     selectedTileControls(tile)
@@ -98,7 +101,7 @@ struct LayoutEditorView: View {
                 }
                 Section("Add") {
                     if let message {
-                        Text(message).font(.footnote).foregroundStyle(.orange)
+                        WarningLabel(message).font(.footnote)
                     }
                     ForEach(addableItems) { item in
                         Button {
@@ -198,7 +201,7 @@ struct LayoutEditorView: View {
                 }
             }
             if let photoMessage {
-                Text(photoMessage).font(.footnote).foregroundStyle(.orange)
+                WarningLabel(photoMessage).font(.footnote)
             }
         } header: {
             Text("Background photo")

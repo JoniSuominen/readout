@@ -28,9 +28,7 @@ struct CalendarSettingsView: View {
                         ProgressView("Loading calendars…")
                     }
                     if let message = calendarStore.errorMessage {
-                        Label(message, systemImage: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.orange)
-                            .fixedSize(horizontal: false, vertical: true)
+                        WarningLabel(message)
                         Link("Open Settings", destination: URL(string: UIApplication.openSettingsURLString)!)
                     } else if !isLoading && calendarStore.calendars.isEmpty {
                         Text("No calendars found.")

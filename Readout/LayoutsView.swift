@@ -12,6 +12,9 @@ struct LayoutsView: View {
     var body: some View {
         NavigationStack(path: $path) {
             List {
+                if connectorManager.connectedSources.isEmpty {
+                    Section { SampleDataNote() }
+                }
                 ForEach(WidgetCanvas.allCases.filter { !$0.isPadOnly || UIDevice.current.userInterfaceIdiom == .pad }) { canvas in
                     Section(canvas.displayName) {
                         ForEach(designs.filter { $0.canvas == canvas }) { design in
@@ -57,6 +60,15 @@ struct LayoutsView: View {
 
     private func reload() {
         designs = WidgetDesignStore.designs
+    }
+}
+
+/// Shown wherever previews use sample values, so nobody takes them for their own.
+struct SampleDataNote: View {
+    var body: some View {
+        Label("Sample data. Connect a source in Sources to see your own values.", systemImage: "info.circle")
+            .font(.footnote)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 

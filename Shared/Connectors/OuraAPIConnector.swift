@@ -493,7 +493,7 @@ final class OuraAPIConnector: DashboardConnector {
             id: "readiness", source: .oura, title: "Readiness",
             value: readinessScore.map(String.init) ?? "—",
             detail: latestReadiness.map { "Oura · \($0.day)" } ?? "No recent Oura readiness data",
-            symbol: "sparkles", tint: "violet",
+            symbol: "bolt.heart.fill", tint: "violet",
             numericValue: readinessScore.map(Double.init), targetValue: 100,
             observedAt: latestReadiness.flatMap { observationDate(timestamp: $0.timestamp, day: $0.day) },
             origin: "Oura account"

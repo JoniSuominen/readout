@@ -129,7 +129,7 @@ struct DashboardMetric: Codable, Identifiable, Hashable {
         .init(id: "humidity", source: .weather, title: "Humidity", value: "62%", detail: "Relative humidity", symbol: "humidity.fill", tint: "blue", numericValue: 62, targetValue: 100),
         .init(id: "sun", source: .weather, title: "Sunset", value: "21:48", detail: "Sunrise 05:12", symbol: "sunset.fill", tint: "yellow"),
         .init(id: "airQuality", source: .weather, title: "Air quality", value: "18", detail: "Good · PM2.5 4", symbol: "aqi.medium", tint: "green", numericValue: 18, targetValue: 100),
-        .init(id: "readiness", source: .oura, title: "Readiness", value: "86", detail: "Optimal", symbol: "sparkles", tint: "violet", numericValue: 86, targetValue: 100),
+        .init(id: "readiness", source: .oura, title: "Readiness", value: "86", detail: "Optimal", symbol: "bolt.heart.fill", tint: "violet", numericValue: 86, targetValue: 100),
         .init(id: "sleep", source: .oura, title: "Sleep", value: "7h 42m", detail: "Score 91", symbol: "moon.stars.fill", tint: "indigo"),
         .init(id: "steps", source: .appleHealth, title: "Steps", value: "8,420", detail: "84% of goal", symbol: "figure.walk", tint: "mint", numericValue: 8420, targetValue: 10000),
         .init(id: "heart", source: .appleHealth, title: "Resting heart rate", value: "62", detail: "bpm resting", symbol: "heart.fill", tint: "pink"),

@@ -51,7 +51,12 @@ struct AccessoryView: View {
                     Image(systemName: metric.symbol)
                 }
             } currentValueLabel: {
-                Text(metric.value).font(.system(size: 14, weight: .semibold)).minimumScaleFactor(0.5)
+                VStack(spacing: 0) {
+                    Text(metric.value).font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.5)
+                    if isStale {
+                        Image(systemName: "exclamationmark.arrow.circlepath").font(.system(size: 8))
+                    }
+                }
             }
             .gaugeStyle(.accessoryCircular)
             .privacySensitive(isSensitive(metric))

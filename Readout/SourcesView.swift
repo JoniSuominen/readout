@@ -4,6 +4,7 @@ struct SourcesView: View {
     @EnvironmentObject private var connectorManager: ConnectorManager
     @EnvironmentObject private var todayLayout: TodayLayoutModel
     @State private var showingDeleteConfirmation = false
+    @State private var confirmingOuraDisconnect = false
     @State private var metricsSource: DataSource?
     @State private var ouraNeedsReconnect = false
     @State private var showingPrivacy = false
@@ -105,6 +106,17 @@ struct SourcesView: View {
                 }
             }
             .confirmationDialog(
+                "Disconnect Oura?",
+                isPresented: $confirmingOuraDisconnect,
+                titleVisibility: .visible
+            ) {
+                Button("Disconnect", role: .destructive) {
+                    Task { await connectorManager.disconnect(.oura) }
+                }
+            } message: {
+                Text("This removes Oura values from the app and widgets. To connect again, you need to sign in to Oura.")
+            }
+            .confirmationDialog(
                 "Delete local data?",
                 isPresented: $showingDeleteConfirmation,
                 titleVisibility: .visible
@@ -159,9 +171,7 @@ struct SourcesView: View {
                 }
             }
             if case .failed(let message) = connectorManager.activity(for: source) {
-                Label(message, systemImage: "exclamationmark.triangle.fill")
-                    .font(.footnote).foregroundStyle(.red)
-                    .fixedSize(horizontal: false, vertical: true)
+                WarningLabel(message, iconColor: .red).font(.footnote)
             }
             sourceButton(source)
             Button {
@@ -187,11 +197,13 @@ struct SourcesView: View {
                 } label: {
                     Label("Location: \(WeatherLocationStore.location?.name ?? "Current location")", systemImage: "location")
                 }
+                .buttonStyle(.borderless)
                 .disabled(connectorManager.isDeletingLocalData || connectorManager.activity(for: .weather).isBusy)
             }
             if source == .weather {
                 // Open-Meteo data is licensed CC BY 4.0 and requires this credit.
                 Link("Weather data by Open-Meteo.com", destination: URL(string: "https://open-meteo.com/")!)
+                    .buttonStyle(.borderless)
                     .font(.footnote)
             }
             if source == .calendar && connectorManager.connectedSources.contains(source) {
@@ -200,6 +212,7 @@ struct SourcesView: View {
                 } label: {
                     Label("Choose calendars and title privacy", systemImage: "slider.horizontal.3")
                 }
+                .buttonStyle(.borderless)
                 .disabled(connectorManager.isDeletingLocalData)
                 Text(CalendarPreferences.selectedCalendarIDs.isEmpty
                     ? "No calendars selected. Choose at least one to show events."
@@ -226,9 +239,19 @@ struct SourcesView: View {
         } else if connectorManager.connectedSources.contains(source) {
             Menu {
                 Button("Refresh") { Task { await connectorManager.refresh(source) } }
-                Button("Disconnect", role: .destructive) { Task { await connectorManager.disconnect(source) } }
+                Button("Disconnect", role: .destructive) {
+                    if source == .oura && connectorManager.ouraConnectionMethod == .direct {
+                        confirmingOuraDisconnect = true
+                    } else {
+                        Task { await connectorManager.disconnect(source) }
+                    }
+                }
             } label: {
-                Label("Connected", systemImage: "checkmark.circle")
+                HStack(spacing: 6) {
+                    Image(systemName: "checkmark.circle").foregroundStyle(.green)
+                    Text("Connected").foregroundStyle(Color.primary)
+                    Image(systemName: "chevron.up.chevron.down").imageScale(.small).foregroundStyle(.secondary)
+                }
             }
             .buttonStyle(.bordered)
             .tint(.green)
@@ -278,12 +301,14 @@ private struct DisconnectFeedbackView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label(
-                result.warningMessage ?? result.statusMessage,
-                systemImage: result.requiresAttention ? "exclamationmark.triangle.fill" : "checkmark.shield"
-            )
+            Label {
+                Text(result.warningMessage ?? result.statusMessage)
+                    .foregroundStyle(result.requiresAttention ? Color.primary : Color.secondary)
+            } icon: {
+                Image(systemName: result.requiresAttention ? "exclamationmark.triangle.fill" : "checkmark.shield")
+                    .foregroundStyle(color)
+            }
             .font(.footnote)
-            .foregroundStyle(color)
             .fixedSize(horizontal: false, vertical: true)
 
             if source == .oura {
@@ -291,10 +316,12 @@ private struct DisconnectFeedbackView: View {
                     Button("Retry removing Oura credentials") {
                         Task { await connectorManager.retryOuraDisconnection() }
                     }
+                    .buttonStyle(.borderless)
                     .disabled(connectorManager.isDeletingLocalData || connectorManager.activity(for: .oura).isBusy)
                 }
                 if result.requiresAttention || result.remoteAuthorization == .noStoredCredentials {
                     Link("Review access in your Oura account", destination: URL(string: "https://cloud.ouraring.com/")!)
+                        .buttonStyle(.borderless)
                         .font(.footnote)
                 }
             }

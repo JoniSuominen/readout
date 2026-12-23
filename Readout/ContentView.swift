@@ -13,7 +13,7 @@ struct ContentView: View {
 
     var body: some View {
         TabView(selection: $selection) {
-            DashboardView()
+            DashboardView(openSources: { selection = 1 })
                 .tabItem { Label("Today", systemImage: "square.grid.2x2.fill") }
                 .tag(0)
             SourcesView()

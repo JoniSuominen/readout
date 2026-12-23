@@ -99,6 +99,7 @@ struct BackgroundPhotoView: View {
     let onDone: (BackgroundCrop, Double) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var connectorManager: ConnectorManager
     @State private var crop: BackgroundCrop
     @State private var opacity: Double
     @State private var dragStart: BackgroundCrop?
@@ -133,6 +134,9 @@ struct BackgroundPhotoView: View {
                     preview(scale: previewScale(in: proxy.size))
                         .frame(maxWidth: .infinity)
                         .padding()
+                    if connectorManager.connectedSources.isEmpty {
+                        SampleDataNote().padding([.horizontal, .bottom])
+                    }
                     ScrollView {
                         controls.padding([.horizontal, .bottom])
                     }

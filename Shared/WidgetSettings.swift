@@ -23,7 +23,7 @@ enum MetricCatalog {
         .init(id: "humidity", name: "Humidity", source: .weather, symbol: "humidity.fill"),
         .init(id: "sun", name: "Sunrise and sunset", source: .weather, symbol: "sunrise.fill"),
         .init(id: "airQuality", name: "Air quality", source: .weather, symbol: "aqi.medium"),
-        .init(id: "readiness", name: "Readiness", source: .oura, symbol: "sparkles"),
+        .init(id: "readiness", name: "Readiness", source: .oura, symbol: "bolt.heart.fill"),
         .init(id: "sleep", name: "Sleep", source: .oura, symbol: "moon.stars.fill"),
         .init(id: "ouraSleepScore", name: "Sleep score", source: .oura, symbol: "bed.double.fill"),
         .init(id: "ouraDeepSleep", name: "Deep sleep", source: .oura, symbol: "moon.zzz.fill"),
