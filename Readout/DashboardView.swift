@@ -3,7 +3,6 @@ import SwiftUI
 struct DashboardView: View {
     @EnvironmentObject private var connectorManager: ConnectorManager
     @EnvironmentObject private var todayLayout: TodayLayoutModel
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var showingEditor = false
     let openSources: () -> Void
 
@@ -34,16 +33,7 @@ struct DashboardView: View {
                                 ForEach(DashboardSection.sections(for: metrics, layout: todayLayout.layout)) { section in
                                     VStack(alignment: .leading, spacing: 10) {
                                         SectionHeader(section: section, now: timeline.date)
-                                        LazyVGrid(
-                                            columns: dynamicTypeSize.isAccessibilitySize
-                                                ? [.init(.flexible())]
-                                                : [.init(.flexible(), spacing: 12), .init(.flexible())],
-                                            spacing: 12
-                                        ) {
-                                            ForEach(section.metrics) {
-                                                MetricCard(metric: $0, showsOrigin: section.showsOriginOnTiles, now: timeline.date)
-                                            }
-                                        }
+                                        MetricGroup(section: section, now: timeline.date)
                                     }
                                 }
                                 if !metrics.contains(where: { todayLayout.isShown($0.id) }) {
@@ -155,13 +145,40 @@ private struct SectionHeader: View {
     }
 }
 
-private struct MetricCard: View {
+/// One surface per group: the first tile leads in large type and the rest
+/// follow as compact rows. The order comes from Edit, so people choose the lead.
+private struct MetricGroup: View {
+    let section: DashboardSection
+    let now: Date
+    @ScaledMetric(relativeTo: .subheadline) private var iconWidth: CGFloat = 24
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let lead = section.lead {
+                MetricLead(metric: lead, showsOrigin: section.showsOriginOnTiles, now: now)
+                    .padding(.vertical, 14)
+            }
+            ForEach(section.supporting) { metric in
+                Divider()
+                MetricRow(metric: metric, showsOrigin: section.showsOriginOnTiles, now: now, iconWidth: iconWidth)
+                    .padding(.vertical, 10)
+            }
+        }
+        .padding(.horizontal)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        // The plain background colour is black in dark mode and vanishes
+        // against the grouped page background.
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+    }
+}
+
+private struct MetricLead: View {
     let metric: DashboardMetric
     let showsOrigin: Bool
     let now: Date
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 4) {
             // Only the icon is tinted: the tints are too light for text this size.
             Label {
                 Text(metric.title)
@@ -169,41 +186,117 @@ private struct MetricCard: View {
                 Image(systemName: metric.symbol).foregroundStyle(TileTint.color(metric.tint))
             }
             .font(.subheadline)
-            .fixedSize(horizontal: false, vertical: true)
-            if metric.id == "nextEvent", let start = metric.observedAt {
-                // Start time and title belong together on one line.
-                (Text(EventTiming.isOngoing(start: start, end: metric.endsAt, now: now) ? "Now" : EventTiming.startText(start, now: now)).bold()
-                    + Text(" " + metric.displayValue))
-                    .font(.title3)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(EventTiming.relativeText(start: start, end: metric.endsAt, now: now))
-                    .font(.caption).foregroundStyle(.secondary)
-            } else if metric.id == "agenda", let items = metric.items, !items.isEmpty {
-                ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                    (Text(EventTiming.agendaText(item, now: now)).bold() + Text(" " + (item.title ?? "Busy")))
-                        .font(.subheadline)
-                        .fixedSize(horizontal: false, vertical: true)
+            if metric.hasEventContent {
+                EventContent(metric: metric, now: now, font: .title2)
+            } else {
+                Text(metric.displayValue).font(.largeTitle.bold())
+                if let detail = metric.todayDetail {
+                    Text(detail).font(.subheadline).foregroundStyle(.secondary)
+                }
+            }
+            if showsOrigin { OriginLabel(metric: metric) }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct MetricRow: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    let metric: DashboardMetric
+    let showsOrigin: Bool
+    let now: Date
+    let iconWidth: CGFloat
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Image(systemName: metric.symbol)
+                .font(.subheadline)
+                .foregroundStyle(TileTint.color(metric.tint))
+                .frame(width: iconWidth)
+                .accessibilityHidden(true)
+            if metric.hasEventContent {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(metric.title).font(.subheadline)
+                    EventContent(metric: metric, now: now, font: .body)
+                    if showsOrigin { OriginLabel(metric: metric) }
+                }
+            } else if dynamicTypeSize.isAccessibilitySize {
+                // Side by side, large text would squeeze both columns.
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(metric.title).font(.subheadline)
+                    value
+                    notes
                 }
             } else {
-                Text(metric.displayValue).font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
-                // The humidity detail only names the value, for widget tiles without a title.
-                if metric.id != "humidity" {
-                    Text(metric.detail).font(.caption).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(metric.title).font(.subheadline)
+                    notes
                 }
-            }
-            if showsOrigin {
-                Text("From \(metric.originLabel)")
-                    .font(.caption2).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                value
+                    .multilineTextAlignment(.trailing)
+                    .layoutPriority(1)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .padding()
-        // The plain background colour is black in dark mode and vanishes
-        // against the grouped page background.
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18))
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+    }
+
+    private var value: some View {
+        Text(metric.displayValue).font(.body.weight(.semibold)).monospacedDigit()
+    }
+
+    @ViewBuilder
+    private var notes: some View {
+        if let detail = metric.todayDetail {
+            Text(detail).font(.caption).foregroundStyle(.secondary)
+        }
+        if showsOrigin { OriginLabel(metric: metric) }
+    }
+}
+
+/// The next event or the agenda, whose times are worked out when shown.
+private struct EventContent: View {
+    let metric: DashboardMetric
+    let now: Date
+    let font: Font
+
+    var body: some View {
+        if metric.id == "agenda" {
+            ForEach(Array((metric.items ?? []).enumerated()), id: \.offset) { _, item in
+                (Text(EventTiming.agendaText(item, now: now)).bold() + Text(" " + (item.title ?? "Busy")))
+                    .font(.subheadline)
+            }
+        } else if let start = metric.observedAt {
+            // Start time and title belong together on one line.
+            (Text(EventTiming.isOngoing(start: start, end: metric.endsAt, now: now) ? "Now" : EventTiming.startText(start, now: now)).bold()
+                + Text(" " + metric.displayValue))
+                .font(font)
+            Text(EventTiming.relativeText(start: start, end: metric.endsAt, now: now))
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
+private struct OriginLabel: View {
+    let metric: DashboardMetric
+
+    var body: some View {
+        Text("From \(metric.originLabel)").font(.caption2).foregroundStyle(.secondary)
+    }
+}
+
+private extension DashboardMetric {
+    var hasEventContent: Bool {
+        (id == "nextEvent" && observedAt != nil) || (id == "agenda" && items?.isEmpty == false)
+    }
+
+    /// The humidity detail only names the value, for widget tiles without a title.
+    var todayDetail: String? {
+        id == "humidity" || detail.isEmpty ? nil : detail
     }
 }
 

@@ -43,7 +43,7 @@ struct TodayEditView: View {
                 } header: {
                     Text("Groups")
                 } footer: {
-                    Text("Drag to reorder. Deleting a group moves its tiles back to their usual group.")
+                    Text("Drag to reorder. The first shown tile in each group appears large on Today. Deleting a group moves its tiles back to their usual group.")
                 }
 
                 ForEach(groups) { group in

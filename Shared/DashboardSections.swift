@@ -215,6 +215,11 @@ struct DashboardSection: Identifiable {
     var title: String { group.title }
     var symbol: String { group.symbol }
 
+    /// The first shown tile, which Today displays large.
+    var lead: DashboardMetric? { metrics.first }
+    /// The tiles below the lead, in layout order.
+    var supporting: [DashboardMetric] { Array(metrics.dropFirst()) }
+
     /// Connected sources feeding this section, for its freshness label.
     var sources: [DataSource] {
         DataSource.allCases.filter { source in metrics.contains { $0.source == source } }

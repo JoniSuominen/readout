@@ -18,22 +18,6 @@ struct SourcesView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("Oura connection") {
-                    Picker("Connect Oura through", selection: ouraMethodBinding) {
-                        ForEach(OuraConnectionMethod.allCases) { method in
-                            Text(method.displayName).tag(method)
-                                .disabled(method == .direct && !connectorManager.directOuraAvailable)
-                        }
-                    }
-                    .disabled(connectorManager.activity(for: .oura).isBusy || connectorManager.isDeletingLocalData)
-                    if !connectorManager.directOuraAvailable {
-                        Text("Oura account access is unavailable in this build. You can use sleep data that Oura shares with Apple Health.")
-                            .font(.footnote).foregroundStyle(.secondary)
-                    }
-                    Text("Changing the connection method disconnects the current Oura source. Connect again to use the new method.")
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
-
                 Section("Sources") {
                     ForEach(DataSource.allCases) { source in
                         sourceRow(source)
@@ -156,6 +140,31 @@ struct SourcesView: View {
         )
     }
 
+    @ViewBuilder
+    private var ouraMethodPicker: some View {
+        LabeledContent("Connect through") {
+            Picker("Connect Oura through", selection: ouraMethodBinding) {
+                ForEach(OuraConnectionMethod.allCases) { method in
+                    Text(method.displayName).tag(method)
+                        .disabled(method == .direct && !connectorManager.directOuraAvailable)
+                }
+            }
+            .pickerStyle(.menu)
+            .labelsHidden()
+        }
+        .font(.subheadline)
+        .disabled(connectorManager.activity(for: .oura).isBusy || connectorManager.isDeletingLocalData)
+        if !connectorManager.directOuraAvailable {
+            Text("Oura account access is unavailable in this build. You can use sleep data that Oura shares with Apple Health.")
+                .font(.footnote).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        } else if connectorManager.connectedSources.contains(.oura) {
+            Text("Changing this disconnects Oura. Connect again to use the new method.")
+                .font(.footnote).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
     private func sourceRow(_ source: DataSource) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 12) {
@@ -173,6 +182,7 @@ struct SourcesView: View {
             if case .failed(let message) = connectorManager.activity(for: source) {
                 WarningLabel(message, iconColor: .red).font(.footnote)
             }
+            if source == .oura { ouraMethodPicker }
             sourceButton(source)
             Button {
                 metricsSource = source

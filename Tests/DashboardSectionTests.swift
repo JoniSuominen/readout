@@ -22,6 +22,17 @@ final class DashboardSectionTests: XCTestCase {
         XCTAssertEqual(sections[0].metrics.map(\.id), ["temperature", "feelsLike", "uv", "tomorrow"])
     }
 
+    func testLeadIsTheFirstShownTileInLayoutOrder() {
+        let metrics = [metric("temperature", .weather), metric("rain", .weather), metric("uv", .weather)]
+        var layout = TodayLayout.standard
+        XCTAssertEqual(DashboardSection.sections(for: metrics, layout: layout)[0].lead?.id, "temperature")
+
+        layout.setShown("temperature", false)
+        let section = DashboardSection.sections(for: metrics, layout: layout)[0]
+        XCTAssertEqual(section.lead?.id, "rain")
+        XCTAssertEqual(section.supporting.map(\.id), ["uv"])
+    }
+
     func testUnknownMetricFallsBackToItsSourceAfterKnownTiles() {
         let sections = DashboardSection.sections(for: [metric("pollen", .weather), metric("rain", .weather)])
         XCTAssertEqual(sections.map(\.id), ["weather"])
